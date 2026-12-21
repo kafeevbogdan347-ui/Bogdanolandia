@@ -25,6 +25,11 @@ jobs:
           distribution: temurin
           java-version: 25
       - run: npm ci
+      - name: Prepare pinned Firestore emulator
+        run: |
+          mkdir -p ~/.cache/firebase/emulators
+          curl --fail --silent --show-error --location --retry 3 https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.23.0.jar -o ~/.cache/firebase/emulators/cloud-firestore-emulator-v1.23.0.jar
+          echo "05fc86a1b77fd2c2cb145b54a23755a48fdd990699aff2916b8d560bff55867a  $HOME/.cache/firebase/emulators/cloud-firestore-emulator-v1.23.0.jar" | sha256sum --check
       - run: npm test
       - name: Confirm deployed rules fingerprint
         run: echo 'e5315a2dbdfc394f9f687ad43a26e1b547962e4b652c61d09f581e87982ac570  firestore.rules' | sha256sum --check
