@@ -1,3 +1,4 @@
+import { LanguageContext, translate, useI18n } from "./i18n";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -94,11 +95,12 @@ const errorText = (e: unknown) =>
   e instanceof Error ? e.message : "Не удалось выполнить действие";
 const initialPage = () => location.hash.replace(/^#\/?/, "") || "home";
 function Banner({ small = false }: { small?: boolean }) {
+  const tr = useI18n();
   return (
     <div
       className={small ? "flag small" : "flag"}
       role="img"
-      aria-label="Сине-фиолетовый флаг с золотой каймой"
+      aria-label={tr("Сине-фиолетовый флаг с золотой каймой")}
     >
       <div />
     </div>
@@ -115,6 +117,7 @@ function App() {
     [notification, setNotification] = useState(""),
     [update, setUpdate] = useState(false);
   const t = (ru: string, english: string) => (en ? english : ru);
+  const tr = (value: string) => translate(value, en);
   useEffect(() => {
     const change = () => {
       setPage(initialPage());
@@ -165,197 +168,209 @@ function App() {
   const current = modules.find((m) => m.id === page);
   const admin = profile?.role === "president";
   return (
-    <div className="shell">
-      <aside className={drawer ? "sidebar open" : "sidebar"}>
-        <a href="#/home" className="brand">
-          <Banner small />
-          <div>
-            <strong>БОГДАНОЛАНДИЯ</strong>
-            <small>BOGDANOLANDIA · MC</small>
+    <LanguageContext.Provider value={en}>
+      <div className="shell">
+        <aside className={drawer ? "sidebar open" : "sidebar"}>
+          <a href="#/home" className="brand">
+            <Banner small />
+            <div>
+              <strong>БОГДАНОЛАНДИЯ</strong>
+              <small>BOGDANOLANDIA · MC</small>
+            </div>
+          </a>
+          <div className="nav-caption">{t("ГОСУДАРСТВО", "GOVERNMENT")}</div>
+          <nav>
+            {[{ id: "home", ru: "Главная", en: "Home" }, ...modules]
+              .filter((m) => m.id !== "admin" || admin)
+              .map((m) => {
+                const Icon = icons[m.id] || FileText;
+                return (
+                  <a
+                    key={m.id}
+                    href={"#/" + m.id}
+                    className={page === m.id ? "active" : ""}
+                  >
+                    <Icon size={18} />
+                    <span>{en ? m.en : m.ru}</span>
+                    {page === m.id && <i />}
+                  </a>
+                );
+              })}
+          </nav>
+          <div className="sidebar-bottom">
+            <span className="status-dot" /> Minecraft Bedrock{" "}
+            <small>Gent Inc. © 2026</small>
           </div>
-        </a>
-        <div className="nav-caption">{t("ГОСУДАРСТВО", "GOVERNMENT")}</div>
-        <nav>
-          {[{ id: "home", ru: "Главная", en: "Home" }, ...modules]
-            .filter((m) => m.id !== "admin" || admin)
-            .map((m) => {
-              const Icon = icons[m.id] || FileText;
-              return (
-                <a
-                  key={m.id}
-                  href={"#/" + m.id}
-                  className={page === m.id ? "active" : ""}
+        </aside>
+        <main>
+          <header>
+            <button
+              className="icon mobile"
+              aria-label={tr("Меню")}
+              onClick={() => setDrawer(!drawer)}
+            >
+              {drawer ? <X /> : <Menu />}
+            </button>
+            <div className="crumb">
+              <span>{t("Портал", "Portal")}</span>
+              <ChevronRight size={14} />
+              <b>
+                {current
+                  ? en
+                    ? current.en
+                    : current.ru
+                  : t("Главная", "Home")}
+              </b>
+            </div>
+            <div className="top-actions">
+              <button
+                className="icon"
+                title="Language"
+                onClick={() => setEn(!en)}
+              >
+                <Globe2 size={18} />
+                <span>{en ? "EN" : "RU"}</span>
+              </button>
+              <button
+                className="icon"
+                aria-label={tr("Тема")}
+                onClick={() => setLight(!light)}
+              >
+                {light ? <Moon size={18} /> : <Sun size={18} />}
+              </button>
+              {user ? (
+                <button
+                  className="primary compact"
+                  onClick={() => signOut(auth!)}
                 >
-                  <Icon size={18} />
-                  <span>{en ? m.en : m.ru}</span>
-                  {page === m.id && <i />}
-                </a>
-              );
-            })}
-        </nav>
-        <div className="sidebar-bottom">
-          <span className="status-dot" /> Minecraft Bedrock{" "}
-          <small>Gent Inc. © 2026</small>
-        </div>
-      </aside>
-      <main>
-        <header>
-          <button
-            className="icon mobile"
-            aria-label="Меню"
-            onClick={() => setDrawer(!drawer)}
-          >
-            {drawer ? <X /> : <Menu />}
-          </button>
-          <div className="crumb">
-            <span>{t("Портал", "Portal")}</span>
-            <ChevronRight size={14} />
-            <b>
-              {current ? (en ? current.en : current.ru) : t("Главная", "Home")}
-            </b>
-          </div>
-          <div className="top-actions">
-            <button
-              className="icon"
-              title="Language"
-              onClick={() => setEn(!en)}
-            >
-              <Globe2 size={18} />
-              <span>{en ? "EN" : "RU"}</span>
-            </button>
-            <button
-              className="icon"
-              aria-label="Тема"
-              onClick={() => setLight(!light)}
-            >
-              {light ? <Moon size={18} /> : <Sun size={18} />}
-            </button>
-            {user ? (
-              <button
-                className="primary compact"
-                onClick={() => signOut(auth!)}
-              >
-                <LogOut size={16} />
-                {profile?.username || t("Выйти", "Sign out")}
-              </button>
-            ) : (
-              <button
-                className="primary compact"
-                onClick={() => setLogin(true)}
-              >
-                <LogIn size={17} />
-                {t("Войти", "Sign in")}
-              </button>
-            )}
-          </div>
-        </header>
-        <div className="content">
-          {emulator && (
-            <div className="notice">Локальная тестовая среда Firebase</div>
-          )}
-          {!configured && (
-            <div className="notice">
-              <span className="status-dot amber" />
-              {t(
-                "Публичный портал · база данных ещё не подключена",
-                "Public portal · database not connected yet",
-              )}
-            </div>
-          )}
-          {update && (
-            <div className="notice">
-              Доступно обновление.{" "}
-              <button
-                onClick={() =>
-                  navigator.serviceWorker.getRegistration().then((r) => {
-                    r?.waiting?.postMessage("SKIP_WAITING");
-                    navigator.serviceWorker.addEventListener(
-                      "controllerchange",
-                      () => location.reload(),
-                      { once: true },
-                    );
-                  })
-                }
-              >
-                Обновить
-              </button>
-            </div>
-          )}
-          {notification && (
-            <div className="notice">
-              {notification}
-              <button onClick={() => setNotification("")}>×</button>
-            </div>
-          )}
-          {user && !profile && (
-            <div className="notice">
-              Для доступа к сообществу активируйте приглашение.{" "}
-              <button onClick={() => setLogin(true)}>Активировать</button>
-            </div>
-          )}
-          {page === "home" ? (
-            <HomePage en={en} navigate={navigate} />
-          ) : current ? (
-            <>
-              <div className="section-head">
-                <div className="eyebrow">
-                  {t("ЦИФРОВАЯ БОГДАНОЛАНДИЯ", "DIGITAL BOGDANOLANDIA")}
-                </div>
-                <h1>{en ? current.en : current.ru}</h1>
-                <p>{current.description}</p>
-              </div>
-              {current.access !== "public" && !profile ? (
-                <Empty
-                  title="Требуется приглашение"
-                  body="Войдите в аккаунт и активируйте приглашение для доступа."
-                  action={() => setLogin(true)}
-                />
-              ) : current.id === "admin" ? (
-                admin ? (
-                  <Administration />
-                ) : (
-                  <Empty
-                    title="Доступ запрещён"
-                    body="Раздел доступен президенту."
-                  />
-                )
-              ) : current.id === "chat" ? (
-                <Chat uid={user!.uid} profile={profile!} />
-              ) : current.id === "tradeRequests" ? (
-                <TradePage uid={user!.uid} />
-              ) : current.id === "users" ? (
-                <Players profile={profile} uid={user?.uid} />
+                  <LogOut size={16} />
+                  {profile?.username || t("Выйти", "Sign out")}
+                </button>
               ) : (
-                <ModulePage
-                  key={current.id}
-                  module={current}
-                  uid={user?.uid}
-                  profile={profile}
-                />
+                <button
+                  className="primary compact"
+                  onClick={() => setLogin(true)}
+                >
+                  <LogIn size={17} />
+                  {t("Войти", "Sign in")}
+                </button>
               )}
-            </>
-          ) : page === "anthem" ? (
-            <Anthem />
-          ) : (
-            <Empty
-              title="Страница не найдена"
-              body="Вернитесь на главную."
-              action={() => navigate("home")}
-            />
-          )}
-          <footer>
-            <span>© 2026 Bogdanolandia · Gent Inc.</span>
-            <span>
-              {t(
-                "Вымышленное государство в Minecraft",
-                "Fictional Minecraft nation",
-              )}
-            </span>
-          </footer>
-        </div>
-      </main>
-      {login && <Login user={user} onClose={() => setLogin(false)} />}
-    </div>
+            </div>
+          </header>
+          <div className="content">
+            {emulator && (
+              <div className="notice">
+                {tr("Локальная тестовая среда Firebase")}
+              </div>
+            )}
+            {!configured && (
+              <div className="notice">
+                <span className="status-dot amber" />
+                {t(
+                  "Публичный портал · база данных ещё не подключена",
+                  "Public portal · database not connected yet",
+                )}
+              </div>
+            )}
+            {update && (
+              <div className="notice">
+                {tr("Доступно обновление.")}{" "}
+                <button
+                  onClick={() =>
+                    navigator.serviceWorker.getRegistration().then((r) => {
+                      r?.waiting?.postMessage("SKIP_WAITING");
+                      navigator.serviceWorker.addEventListener(
+                        "controllerchange",
+                        () => location.reload(),
+                        { once: true },
+                      );
+                    })
+                  }
+                >
+                  {tr("Обновить")}
+                </button>
+              </div>
+            )}
+            {notification && (
+              <div className="notice">
+                {notification}
+                <button onClick={() => setNotification("")}>×</button>
+              </div>
+            )}
+            {user && !profile && (
+              <div className="notice">
+                {tr("Для доступа к сообществу активируйте приглашение.")}{" "}
+                <button onClick={() => setLogin(true)}>
+                  {tr("Активировать")}
+                </button>
+              </div>
+            )}
+            {page === "home" ? (
+              <HomePage en={en} navigate={navigate} />
+            ) : current ? (
+              <>
+                <div className="section-head">
+                  <div className="eyebrow">
+                    {t("ЦИФРОВАЯ БОГДАНОЛАНДИЯ", "DIGITAL BOGDANOLANDIA")}
+                  </div>
+                  <h1>{en ? current.en : current.ru}</h1>
+                  <p>{tr(current.description)}</p>
+                </div>
+                {current.access !== "public" && !profile ? (
+                  <Empty
+                    title={tr("Требуется приглашение")}
+                    body={tr(
+                      "Войдите в аккаунт и активируйте приглашение для доступа.",
+                    )}
+                    action={() => setLogin(true)}
+                  />
+                ) : current.id === "admin" ? (
+                  admin ? (
+                    <Administration />
+                  ) : (
+                    <Empty
+                      title={tr("Доступ запрещён")}
+                      body={tr("Раздел доступен президенту.")}
+                    />
+                  )
+                ) : current.id === "chat" ? (
+                  <Chat uid={user!.uid} profile={profile!} />
+                ) : current.id === "tradeRequests" ? (
+                  <TradePage uid={user!.uid} />
+                ) : current.id === "users" ? (
+                  <Players profile={profile} uid={user?.uid} />
+                ) : (
+                  <ModulePage
+                    key={current.id}
+                    module={current}
+                    uid={user?.uid}
+                    profile={profile}
+                  />
+                )}
+              </>
+            ) : page === "anthem" ? (
+              <Anthem />
+            ) : (
+              <Empty
+                title={tr("Страница не найдена")}
+                body={tr("Вернитесь на главную.")}
+                action={() => navigate("home")}
+              />
+            )}
+            <footer>
+              <span>© 2026 Bogdanolandia · Gent Inc.</span>
+              <span>
+                {t(
+                  "Вымышленное государство в Minecraft",
+                  "Fictional Minecraft nation",
+                )}
+              </span>
+            </footer>
+          </div>
+        </main>
+        {login && <Login user={user} onClose={() => setLogin(false)} />}
+      </div>
+    </LanguageContext.Provider>
   );
 }
 function HomePage({
@@ -365,6 +380,7 @@ function HomePage({
   en: boolean;
   navigate: (id: string) => void;
 }) {
+  const tr = useI18n();
   const [news, setNews] = useState<RecordData[]>([]);
   useEffect(() => {
     if (db)
@@ -466,7 +482,7 @@ function HomePage({
                 <Icon size={24} />
               </div>
               <h3>{en ? m.en : m.ru}</h3>
-              <p>{m.description}</p>
+              <p>{tr(m.description)}</p>
               <ArrowRight className="card-arrow" size={18} />
             </button>
           );
@@ -508,6 +524,7 @@ function Empty({
   body: string;
   action?: () => void;
 }) {
+  const tr = useI18n();
   return (
     <div className="glass empty">
       <ShieldCheck size={30} />
@@ -515,64 +532,67 @@ function Empty({
       <p>{body}</p>
       {action && (
         <button className="primary" onClick={action}>
-          Продолжить
+          {tr("Продолжить")}
         </button>
       )}
     </div>
   );
 }
 function Anthem() {
+  const tr = useI18n();
   return (
     <>
       <div className="section-head">
-        <div className="eyebrow">НАЦИОНАЛЬНЫЕ СИМВОЛЫ</div>
+        <div className="eyebrow">{tr("НАЦИОНАЛЬНЫЕ СИМВОЛЫ")}</div>
         <h1>Единая земля</h1>
-        <p>Государственный гимн Богданоландии</p>
+        <p>{tr("Государственный гимн Богданоландии")}</p>
       </div>
       <section className="glass anthem">
         <Banner />
         <div>
           <h2>Единая земля</h2>
           <p>
-            Симфонический оркестр, медные духовые, струнные, литавры и смешанный
-            хор.
+            {tr(
+              "Симфонический оркестр, медные духовые, струнные, литавры и смешанный хор.",
+            )}
           </p>
           {anthem.audio ? (
             <audio
               controls
               preload="none"
               src={anthem.audio}
-              aria-label="Гимн Богданоландии"
+              aria-label={tr("Гимн Богданоландии")}
             />
           ) : (
-            <p>Утверждённая запись Suno ожидается.</p>
+            <p>{tr("Утверждённая запись Suno ожидается.")}</p>
           )}
-          <h3>Текст гимна</h3>
+          <h3>{tr("Текст гимна")}</h3>
           <p style={{ whiteSpace: "pre-wrap" }}>
             {anthem.lyrics ||
-              "Будет опубликован вместе с утверждённой записью."}
+              tr("Будет опубликован вместе с утверждённой записью.")}
           </p>
         </div>
       </section>
       <section className="glass">
-        <h2>Государственное знамя</h2>
+        <h2>{tr("Государственное знамя")}</h2>
         <p>
-          Синее знамя, фиолетовая правая половина (Per Pale Inverted), жёлтая
-          кайма (Bordure). Выберите последовательно эти узоры на ткацком станке.
-          Обычная кайма и зубчатая кайма — разные ванильные узоры.
+          {tr(
+            "Синее знамя, фиолетовая правая половина (Per Pale Inverted), жёлтая кайма (Bordure). Выберите последовательно эти узоры на ткацком станке. Обычная кайма и зубчатая кайма — разные ванильные узоры.",
+          )}
         </p>
         <a
           href="https://minecraft.wiki/w/Banner/Banner_pattern_crafting_recipes"
           target="_blank"
           rel="noreferrer"
         >
-          Таблица узоров Minecraft Wiki ↗
+          {tr("Таблица узоров Minecraft Wiki ↗")}
         </a>
       </section>
     </>
   );
 }
 function Login({ user, onClose }: { user: User | null; onClose: () => void }) {
+  const tr = useI18n();
   const [email, setEmail] = useState(""),
     [password, setPassword] = useState(""),
     [name, setName] = useState(""),
@@ -603,18 +623,22 @@ function Login({ user, onClose }: { user: User | null; onClose: () => void }) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <section className="modal glass" onClick={(e) => e.stopPropagation()}>
-        <button className="icon close" onClick={onClose} aria-label="Закрыть">
+        <button
+          className="icon close"
+          onClick={onClose}
+          aria-label={tr("Закрыть")}
+        >
           <X />
         </button>
         <Banner small />
         <h2>
           {user
-            ? "Активировать приглашение"
+            ? tr("Активировать приглашение")
             : register
-              ? "Создать аккаунт"
-              : "Вход в портал"}
+              ? tr("Создать аккаунт")
+              : tr("Вход в портал")}
         </h2>
-        <p>Для участия требуется приглашение администрации.</p>
+        <p>{tr("Для участия требуется приглашение администрации.")}</p>
         <form onSubmit={submit}>
           {!user && (
             <>
@@ -628,7 +652,7 @@ function Login({ user, onClose }: { user: User | null; onClose: () => void }) {
                 />
               </label>
               <label>
-                Пароль
+                {tr("Пароль")}
                 <input
                   type="password"
                   minLength={8}
@@ -642,7 +666,7 @@ function Login({ user, onClose }: { user: User | null; onClose: () => void }) {
           {(user || register) && (
             <>
               <label>
-                Игровой ник
+                {tr("Игровой ник")}
                 <input
                   required
                   maxLength={32}
@@ -652,7 +676,7 @@ function Login({ user, onClose }: { user: User | null; onClose: () => void }) {
                 />
               </label>
               <label>
-                Код приглашения
+                {tr("Код приглашения")}
                 <input
                   required
                   maxLength={64}
@@ -664,7 +688,7 @@ function Login({ user, onClose }: { user: User | null; onClose: () => void }) {
           )}
           {err && <p className="error">{err}</p>}
           <button className="primary" disabled={busy || !configured}>
-            {busy ? "Подождите…" : "Продолжить"}
+            {busy ? tr("Подождите…") : tr("Продолжить")}
           </button>
         </form>
         {!user && (
@@ -673,13 +697,16 @@ function Login({ user, onClose }: { user: User | null; onClose: () => void }) {
               className="text-button"
               onClick={() => setRegister(!register)}
             >
-              {register ? "Уже есть аккаунт" : "Регистрация по приглашению"}
+              {register
+                ? tr("Уже есть аккаунт")
+                : tr("Регистрация по приглашению")}
             </button>
           </>
         )}
         <small>
-          Никнейм и Gent ID требуют доверенного сервера аутентификации. Email
-          хранится в Firebase Auth.
+          {tr(
+            "Никнейм и Gent ID требуют доверенного сервера аутентификации. Email хранится в Firebase Auth.",
+          )}
         </small>
       </section>
     </div>
@@ -694,6 +721,7 @@ function ModulePage({
   uid?: string;
   profile: Profile | null;
 }) {
+  const tr = useI18n();
   const [background, setBackground] = useState(""),
     [zoom, setZoom] = useState(100),
     [rows, setRows] = useState<RecordData[]>([]),
@@ -790,7 +818,7 @@ function ModulePage({
   }
   const field = (key: keyof typeof form, label: string, type = "text") => (
     <label>
-      {label}
+      {tr(label)}
       <input
         type={type}
         required={key === "title"}
@@ -807,10 +835,12 @@ function ModulePage({
   return (
     <>
       <div className="toolbar">
-        <span>{rows.length} записей на странице</span>
+        <span>
+          {rows.length} {tr("записей на странице")}
+        </span>
         {canWrite && (
           <button className="primary" onClick={() => start()}>
-            + Добавить запись
+            {tr("+ Добавить запись")}
           </button>
         )}
       </div>
@@ -818,30 +848,37 @@ function ModulePage({
         (constitution ? (
           <article className="glass">
             <div className="constitution">
-              {constitution.trim().split("\n\n").map((paragraph, index) =>
-                index === 0 || paragraph.startsWith("Глава ") ?
-                  <h2 key={index}>{paragraph}</h2> :
-                  <p key={index}>{paragraph}</p>
-              )}
+              {constitution
+                .trim()
+                .split("\n\n")
+                .map((paragraph, index) =>
+                  index === 0 || paragraph.startsWith("Глава ") ? (
+                    <h2 key={index}>{paragraph}</h2>
+                  ) : (
+                    <p key={index}>{paragraph}</p>
+                  ),
+                )}
             </div>
           </article>
         ) : (
           <div className="notice">
-            Утверждённые 46 статей ожидаются. Публикации содержат версии и
-            изменения.
+            {tr(
+              "Утверждённые 46 статей ожидаются. Публикации содержат версии и изменения.",
+            )}
           </div>
         ))}
       {m.id === "diplomaticEvents" && (
         <div className="notice">
-          Независимость допустима. Запрещены офлайн-рейды, полное уничтожение
-          поселений и разграбление. Проверки раз в 30 игровых дней.
+          {tr(
+            "Независимость допустима. Запрещены офлайн-рейды, полное уничтожение поселений и разграбление. Проверки раз в 30 игровых дней.",
+          )}
         </div>
       )}
       {m.id === "territories" && (
         <>
           <div className="toolbar">
             <label>
-              Масштаб (блоков на 1%)
+              {tr("Масштаб (блоков на 1%)")}
               <input
                 type="range"
                 min="10"
@@ -852,7 +889,7 @@ function ModulePage({
             </label>
             {admin && (
               <label>
-                Загрузить фон карты
+                {tr("Загрузить фон карты")}
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
@@ -897,7 +934,7 @@ function ModulePage({
           </div>
           <div
             className="map"
-            aria-label="Карта Minecraft X/Z"
+            aria-label={tr("Карта Minecraft X/Z")}
             style={
               background
                 ? {
@@ -927,19 +964,25 @@ function ModulePage({
                   <span>{r.title}</span>
                 </div>
               ))}
-            <small>Ручная карта · центр X: 0 Z: 0 · {zoom} блоков / 1%</small>
+            <small>
+              {tr("Ручная карта · центр X: 0 Z: 0 ·")} {zoom}{" "}
+              {tr("блоков / 1%")}
+            </small>
           </div>
         </>
       )}
       {m.id === "passports" && (
         <div className="notice">
-          Документы Minecraft Roleplay. Не удостоверяют реальную личность.
+          {tr(
+            "Документы Minecraft Roleplay. Не удостоверяют реальную личность.",
+          )}
         </div>
       )}
       {m.id === "meetings" && (
         <div className="notice">
-          Первое заседание — через 7 дней после основания (28.12.2026). Время
-          встречи назначает администрация.
+          {tr(
+            "Первое заседание — через 7 дней после основания (28.12.2026). Время встречи назначает администрация.",
+          )}
         </div>
       )}
       {error && (
@@ -949,10 +992,10 @@ function ModulePage({
       )}
       {show && (
         <form className="glass record-form" onSubmit={submit}>
-          <h3>{editing ? "Редактирование" : "Новая запись"}</h3>
+          <h3>{editing ? tr("Редактирование") : tr("Новая запись")}</h3>
           {m.id === "courtCases" && editing ? (
             <label>
-              Решение
+              {tr("Решение")}
               <textarea
                 required
                 maxLength={6000}
@@ -966,7 +1009,7 @@ function ModulePage({
             <>
               {field("title", "Название")}
               <label>
-                Описание
+                {tr("Описание")}
                 <textarea
                   maxLength={12000}
                   value={form.body}
@@ -978,7 +1021,7 @@ function ModulePage({
           <div className="form-grid">
             {m.category ? (
               <label>
-                Категория
+                {tr("Категория")}
                 <select
                   value={form.category}
                   onChange={(e) =>
@@ -986,7 +1029,7 @@ function ModulePage({
                   }
                   required
                 >
-                  <option value="">Выбрать</option>
+                  <option value="">{tr("Выбрать")}</option>
                   {m.category
                     .filter(
                       (x) =>
@@ -1026,25 +1069,27 @@ function ModulePage({
           </div>
           <div className="hero-actions">
             <button className="primary" disabled={busy}>
-              Сохранить
+              {tr("Сохранить")}
             </button>
             <button
               type="button"
               className="secondary"
               onClick={() => setShow(false)}
             >
-              Отмена
+              {tr("Отмена")}
             </button>
           </div>
         </form>
       )}
       {rows.length === 0 && !show && (
         <Empty
-          title={configured ? "Записей пока нет" : "Подключение ожидается"}
+          title={
+            configured ? tr("Записей пока нет") : tr("Подключение ожидается")
+          }
           body={
             configured
-              ? "Данные появятся после первой публикации."
-              : "Для просмотра и изменения записей требуется Firebase."
+              ? tr("Данные появятся после первой публикации.")
+              : tr("Для просмотра и изменения записей требуется Firebase.")
           }
         />
       )}
@@ -1052,7 +1097,7 @@ function ModulePage({
         {rows.map((r) => (
           <article className="record glass" key={r.id}>
             <div className="record-meta">
-              <span>{r.category || "Запись"}</span>
+              <span>{tr(r.category || "Запись")}</span>
               <small>
                 {r.date ||
                   (r.createdAt &&
@@ -1066,11 +1111,19 @@ function ModulePage({
             </div>
             <h3>{r.title}</h3>
             <p>{r.body}</p>
-            <small>Автор / владелец: {r.owner.slice(0, 8)}</small>
+            <small>
+              {tr("Автор / владелец:")} {r.owner.slice(0, 8)}
+            </small>
             {m.id === "courtCases" && (
               <>
-                <small>Дело: {r.id}</small>
-                {r.resolution && <p>Решение: {r.resolution}</p>}
+                <small>
+                  {tr("Дело:")} {r.id}
+                </small>
+                {r.resolution && (
+                  <p>
+                    {tr("Решение:")} {r.resolution}
+                  </p>
+                )}
               </>
             )}
             {m.id === "listings" && profile && uid !== r.owner && (
@@ -1098,7 +1151,7 @@ function ModulePage({
                   }
                 }}
               >
-                Запросить обмен
+                {tr("Запросить обмен")}
               </button>
             )}
             {m.id === "territories" && (
@@ -1106,7 +1159,11 @@ function ModulePage({
                 X: {r.x} · Z: {r.z}
               </p>
             )}
-            {m.id === "factions" && <small>Код фракции: {r.id}</small>}
+            {m.id === "factions" && (
+              <small>
+                {tr("Код фракции:")} {r.id}
+              </small>
+            )}
             {["listings", "statistics", "tradeRequests"].includes(m.id) && (
               <strong>
                 {r.amount} {r.unit}
@@ -1115,7 +1172,7 @@ function ModulePage({
             {m.id === "passports" && (
               <>
                 <strong>BL-{r.id}</strong>
-                <p>Minecraft RP · вымышленный паспорт</p>
+                <p>{tr("Minecraft RP · вымышленный паспорт")}</p>
               </>
             )}
             {m.id === "meetings" && (
@@ -1127,7 +1184,7 @@ function ModulePage({
                 (m.id === "wiki" || r.owner === uid)) ||
               (moderator && m.id === "courtCases")) && (
               <button className="text-button" onClick={() => start(r)}>
-                Редактировать
+                {tr("Редактировать")}
               </button>
             )}
           </article>
@@ -1135,7 +1192,7 @@ function ModulePage({
       </div>
       {more && (
         <button className="secondary" onClick={() => load(true)}>
-          Загрузить ещё
+          {tr("Загрузить ещё")}
         </button>
       )}
     </>
@@ -1150,6 +1207,7 @@ function Meeting({
   profile: Profile | null;
   uid?: string;
 }) {
+  const tr = useI18n();
   const [result, setResult] = useState(""),
     [counts, setCounts] = useState({ yes: 0, no: 0, abstain: 0 });
   useEffect(() => {
@@ -1169,7 +1227,8 @@ function Meeting({
   return (
     <div className="votes">
       <p>
-        За: {counts.yes} · Против: {counts.no} · Воздержались: {counts.abstain}
+        {tr("За:")} {counts.yes} · Против: {counts.no} · Воздержались:{" "}
+        {counts.abstain}
       </p>
       {profile?.role === "factionLeader" && meeting.category === "Открыто" && (
         <div className="hero-actions">
@@ -1190,7 +1249,7 @@ function Meeting({
                 }
               }}
             >
-              {label}
+              {tr(label)}
             </button>
           ))}
         </div>
@@ -1200,6 +1259,7 @@ function Meeting({
   );
 }
 function Players({ profile, uid }: { profile: Profile | null; uid?: string }) {
+  const tr = useI18n();
   const [people, setPeople] = useState<{ id: string; data: Profile }[]>([]),
     [error, setError] = useState(""),
     [draft, setDraft] = useState<Record<string, Partial<Profile>>>({});
@@ -1217,8 +1277,8 @@ function Players({ profile, uid }: { profile: Profile | null; uid?: string }) {
       {error && <p className="error">{error}</p>}
       {!people.length && (
         <Empty
-          title="Нет профилей"
-          body="Игроки появятся после активации приглашений."
+          title={tr("Нет профилей")}
+          body={tr("Игроки появятся после активации приглашений.")}
         />
       )}
       <div className="record-grid">
@@ -1228,7 +1288,7 @@ function Players({ profile, uid }: { profile: Profile | null; uid?: string }) {
               {p.data.username.slice(0, 2).toUpperCase()}
             </div>
             <h3>{p.data.username}</h3>
-            <p>{roleNames[p.data.role]}</p>
+            <p>{tr(roleNames[p.data.role])}</p>
             <p>
               {p.data.position} {p.data.faction}
             </p>
@@ -1250,7 +1310,7 @@ function Players({ profile, uid }: { profile: Profile | null; uid?: string }) {
                 }}
               >
                 <label>
-                  Роль
+                  {tr("Роль")}
                   <select
                     value={draft[p.id]?.role || p.data.role}
                     onChange={(e) =>
@@ -1267,7 +1327,7 @@ function Players({ profile, uid }: { profile: Profile | null; uid?: string }) {
                       .filter((r) => r !== "president")
                       .map((r) => (
                         <option key={r} value={r}>
-                          {roleNames[r]}
+                          {tr(roleNames[r])}
                         </option>
                       ))}
                   </select>
@@ -1275,10 +1335,10 @@ function Players({ profile, uid }: { profile: Profile | null; uid?: string }) {
                 {(["faction", "position", "achievements"] as const).map((k) => (
                   <label key={k}>
                     {k === "faction"
-                      ? "ID фракции"
+                      ? tr("ID фракции")
                       : k === "position"
-                        ? "Должность"
-                        : "Достижения"}
+                        ? tr("Должность")
+                        : tr("Достижения")}
                     <input
                       value={draft[p.id]?.[k] ?? p.data[k]}
                       onChange={(e) =>
@@ -1291,7 +1351,7 @@ function Players({ profile, uid }: { profile: Profile | null; uid?: string }) {
                   </label>
                 ))}
                 <small>UID: {p.id}</small>
-                <button className="primary">Сохранить</button>
+                <button className="primary">{tr("Сохранить")}</button>
               </form>
             )}
             {p.id === uid && (
@@ -1309,7 +1369,7 @@ function Players({ profile, uid }: { profile: Profile | null; uid?: string }) {
                     }
                 }}
               >
-                Изменить ник
+                {tr("Изменить ник")}
               </button>
             )}
           </article>
@@ -1319,6 +1379,7 @@ function Players({ profile, uid }: { profile: Profile | null; uid?: string }) {
   );
 }
 function Administration() {
+  const tr = useI18n();
   const [code, setCode] = useState(""),
     [role, setRole] = useState<"citizen" | "independent">("citizen"),
     [error, setError] = useState(""),
@@ -1351,16 +1412,16 @@ function Administration() {
   return (
     <>
       <div className="glass">
-        <h2>Приглашения</h2>
-        <p>Создайте одноразовый код для нового игрока.</p>
+        <h2>{tr("Приглашения")}</h2>
+        <p>{tr("Создайте одноразовый код для нового игрока.")}</p>
         <label>
-          Роль
+          {tr("Роль")}
           <select
             value={role}
             onChange={(e) => setRole(e.target.value as typeof role)}
           >
-            <option value="citizen">Гражданин</option>
-            <option value="independent">Независимый игрок</option>
+            <option value="citizen">{tr("Гражданин")}</option>
+            <option value="independent">{tr("Независимый игрок")}</option>
           </select>
         </label>
         <button
@@ -1374,13 +1435,13 @@ function Administration() {
             }
           }}
         >
-          Создать приглашение
+          {tr("Создать приглашение")}
         </button>
         {code && (
           <div className="notice">
             <code>{code}</code>
             <button onClick={() => navigator.clipboard.writeText(code)}>
-              Копировать
+              {tr("Копировать")}
             </button>
           </div>
         )}
@@ -1398,26 +1459,27 @@ function Administration() {
           "passports",
         ].map((id) => (
           <a className="glass admin-link" key={id} href={"#/" + id}>
-            {modules.find((m) => m.id === id)?.ru}
+            {tr(modules.find((m) => m.id === id)?.ru || id)}
             <ArrowRight size={18} />
           </a>
         ))}
       </div>
       <div className="glass">
-        <h2>Журнал действий</h2>
+        <h2>{tr("Журнал действий")}</h2>
         {logs.map((l) => (
           <p key={l.id}>
             {l.target} · {l.actor}
           </p>
         ))}
         <button className="secondary" onClick={refresh}>
-          Обновить
+          {tr("Обновить")}
         </button>
       </div>
     </>
   );
 }
 function Chat({ uid, profile }: { uid: string; profile: Profile }) {
+  const tr = useI18n();
   const [channel, setChannel] = useState("global"),
     [messages, setMessages] = useState<
       { id: string; text: string; owner: string; hidden: boolean }[]
@@ -1459,14 +1521,14 @@ function Chat({ uid, profile }: { uid: string; profile: Profile }) {
           className={channel === "global" ? "primary" : "secondary"}
           onClick={() => setChannel("global")}
         >
-          Общий чат
+          {tr("Общий чат")}
         </button>
         {profile.faction && (
           <button
             className={channel === profile.faction ? "primary" : "secondary"}
             onClick={() => setChannel(profile.faction)}
           >
-            Моя фракция
+            {tr("Моя фракция")}
           </button>
         )}
       </div>
@@ -1498,7 +1560,7 @@ function Chat({ uid, profile }: { uid: string; profile: Profile }) {
                         }
                       }}
                     >
-                      Блок
+                      {tr("Блок")}
                     </button>
                     <button
                       onClick={async () => {
@@ -1518,7 +1580,7 @@ function Chat({ uid, profile }: { uid: string; profile: Profile }) {
                           }
                       }}
                     >
-                      Жалоба
+                      {tr("Жалоба")}
                     </button>
                   </>
                 )}
@@ -1532,13 +1594,13 @@ function Chat({ uid, profile }: { uid: string; profile: Profile }) {
                       ).catch((e) => setErr(errorText(e)))
                     }
                   >
-                    Скрыть
+                    {tr("Скрыть")}
                   </button>
                 )}
               </div>
             </div>
           ))}
-        {!messages.length && <p>Пока нет сообщений.</p>}
+        {!messages.length && <p>{tr("Пока нет сообщений.")}</p>}
       </div>
       {err && <p className="error">{err}</p>}
       <form
@@ -1564,9 +1626,9 @@ function Chat({ uid, profile }: { uid: string; profile: Profile }) {
           maxLength={1000}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Сообщение…"
+          placeholder={tr("Сообщение…")}
         />
-        <button className="primary">Отправить</button>
+        <button className="primary">{tr("Отправить")}</button>
       </form>
       {blocked.map((id) => (
         <button
@@ -1574,7 +1636,7 @@ function Chat({ uid, profile }: { uid: string; profile: Profile }) {
           key={id}
           onClick={() => deleteDoc(doc(database(), "users", uid, "blocks", id))}
         >
-          Разблокировать {id.slice(0, 8)}
+          {tr("Разблокировать")} {id.slice(0, 8)}
         </button>
       ))}
     </div>
@@ -1591,6 +1653,7 @@ type Trade = {
   status: string;
 };
 function TradePage({ uid }: { uid: string }) {
+  const tr = useI18n();
   const [trades, setTrades] = useState<Trade[]>([]),
     [error, setError] = useState("");
   const [buyer, setBuyer] = useState<Trade[]>([]),
@@ -1645,26 +1708,29 @@ function TradePage({ uid }: { uid: string }) {
     <>
       {error && <p className="error">{error}</p>}
       <a className="secondary" href="#/listings">
-        Перейти на рынок
+        {tr("Перейти на рынок")}
       </a>
       {!trades.length && (
         <Empty
-          title="Нет сделок"
-          body="Создайте запрос обмена из карточки товара."
+          title={tr("Нет сделок")}
+          body={tr("Создайте запрос обмена из карточки товара.")}
         />
       )}
       <div className="record-grid">
         {trades.map((r) => (
           <article className="glass record" key={r.id}>
             <small>
-              {r.buyer === uid ? "Покупка" : "Продажа"} · {names[r.status]}
+              {r.buyer === uid ? tr("Покупка") : tr("Продажа")} ·{" "}
+              {tr(names[r.status])}
             </small>
             <h3>{r.title}</h3>
             <strong>
               {r.amount} {r.unit}
             </strong>
             <p>{r.note}</p>
-            <small>Сделка {r.id}</small>
+            <small>
+              {tr("Сделка")} {r.id}
+            </small>
             <div className="hero-actions">
               {r.status === "pending" &&
                 (r.buyer === uid ? (
@@ -1672,7 +1738,7 @@ function TradePage({ uid }: { uid: string }) {
                     className="secondary"
                     onClick={() => change(r.id, "cancelled")}
                   >
-                    Отменить
+                    {tr("Отменить")}
                   </button>
                 ) : (
                   <>
@@ -1680,13 +1746,13 @@ function TradePage({ uid }: { uid: string }) {
                       className="primary"
                       onClick={() => change(r.id, "accepted")}
                     >
-                      Принять
+                      {tr("Принять")}
                     </button>
                     <button
                       className="secondary"
                       onClick={() => change(r.id, "declined")}
                     >
-                      Отклонить
+                      {tr("Отклонить")}
                     </button>
                   </>
                 ))}
@@ -1695,7 +1761,7 @@ function TradePage({ uid }: { uid: string }) {
                   className="primary"
                   onClick={() => change(r.id, "completed")}
                 >
-                  Подтвердить получение
+                  {tr("Подтвердить получение")}
                 </button>
               )}
             </div>
@@ -1706,6 +1772,7 @@ function TradePage({ uid }: { uid: string }) {
   );
 }
 function Moderation() {
+  const tr = useI18n();
   const [reports, setReports] = useState<
       { id: string; channel: string; message: string; reason: string }[]
     >([]),
@@ -1725,7 +1792,10 @@ function Moderation() {
   }, []);
   return (
     <details>
-      <summary>Жалобы ({reports.length})</summary>
+      <summary>
+        {tr("Жалобы (")}
+        {reports.length})
+      </summary>
       {error && <p>{error}</p>}
       {reports.map((r) => (
         <div key={r.id} className="notice">
@@ -1741,7 +1811,7 @@ function Moderation() {
               ).catch((e) => setError(errorText(e)))
             }
           >
-            Скрыть сообщение
+            {tr("Скрыть сообщение")}
           </button>
         </div>
       ))}
