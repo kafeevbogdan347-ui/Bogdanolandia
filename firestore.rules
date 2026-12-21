@@ -1,0 +1,185 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // All profile fields are fictional/public; Firebase Auth holds email separately.
+    // Users: username, role, faction, position, achievements, invite, createdAt, auditId.
+    // Records: title, body, category, x/z, amount, unit, date, color, owner,
+    // createdAt, updatedAt, auditId. Private case/trade records scoped to owner.
+    function signed() { return request.auth != null; }
+    function self(uid) { return signed() && request.auth.uid == uid; }
+    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function member() { return signed() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function president() { return member() && profile().role == 'president'; }
+    function moderator() { return member() && profile().role in ['president','moderator']; }
+    function limited() { return request.query.limit != null && request.query.limit <= 50; }
+    function str(v,n) { return v is string && v.size() <= n; }
+    function nonempty(v,n) { return str(v,n) && v.size() > 0; }
+    function role(r) { return r in ['president','minister','factionLeader','citizen','independent','moderator']; }
+    function audit(collectionName, id, key) {
+      let path = /databases/$(database)/documents/auditLogs/$(key);
+      return nonempty(key,64) && !exists(path) && existsAfter(path) &&
+        getAfter(path).data.actor == request.auth.uid &&
+        getAfter(path).data.target == collectionName + '/' + id &&
+        getAfter(path).data.at == request.time;
+    }
+    function validProfile(d) {
+      return d.keys().hasOnly(['username','role','faction','position','achievements','invite','createdAt','auditId']) &&
+        nonempty(d.username,32) && role(d.role) && str(d.faction,100) &&
+        str(d.position,80) && str(d.achievements,1000) && str(d.invite,64) &&
+        d.createdAt is timestamp && str(d.auditId,64);
+    }
+    function invitation(code) { return /databases/$(database)/documents/invitations/$(code); }
+    function validInvite(d) {
+      return d.keys().hasOnly(['role','createdAt','usedBy','usedAt','auditId']) &&
+        d.role in ['citizen','independent'] && d.createdAt is timestamp &&
+        str(d.usedBy,128) && (d.usedAt == null || d.usedAt is timestamp) && nonempty(d.auditId,64);
+    }
+    match /invitations/{code} {
+      allow get: if president() || (signed() && resource.data.usedBy == '');
+      allow list: if president() && limited();
+      allow create: if president() && code.matches('^[a-zA-Z0-9-]{36}$') && validInvite(request.resource.data) &&
+        request.resource.data.createdAt == request.time && request.resource.data.usedBy == '' &&
+        request.resource.data.usedAt == null && audit('invitations',code,request.resource.data.auditId);
+      allow update: if signed() && validInvite(request.resource.data) &&
+        resource.data.usedBy == '' && request.resource.data.usedBy == request.auth.uid &&
+        request.resource.data.usedAt == request.time &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy','usedAt']) &&
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.invite == code;
+    }
+    match /users/{uid} {
+      allow get: if true;
+      allow list: if limited();
+      allow create: if self(uid) && validProfile(request.resource.data) &&
+        request.resource.data.role in ['citizen','independent'] &&
+        request.resource.data.username.matches('^[A-Za-z0-9 _-]{1,32}$') &&
+        request.resource.data.faction == '' && request.resource.data.position == '' &&
+        request.resource.data.achievements == '' && request.resource.data.auditId == '' &&
+        request.resource.data.createdAt == request.time &&
+        get(invitation(request.resource.data.invite)).data.usedBy == '' &&
+        get(invitation(request.resource.data.invite)).data.role == request.resource.data.role &&
+        getAfter(invitation(request.resource.data.invite)).data.usedBy == uid;
+      allow update: if validProfile(request.resource.data) &&
+        ((self(uid) && request.resource.data.username.matches('^[A-Za-z0-9 _-]{1,32}$') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username'])) ||
+        (president() && resource.data.role != 'president' && request.resource.data.role != 'president' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role','faction','position','achievements','auditId']) &&
+        audit('users',uid,request.resource.data.auditId)));
+    }
+    function publicRecord(c) {
+      return c in ['news','laws','factions','meetings','proposals','territories','diplomaticEvents','calendarEvents','shops','listings','statistics','ministries','wiki'];
+    }
+    function memberRecord(c) { return c in ['proposals','shops','listings','courtCases','wiki']; }
+    function officialRecord(c) { return c in ['news','laws','factions','meetings','territories','diplomaticEvents','calendarEvents','statistics','ministries','passports']; }
+    function privateRecord(c) { return c in ['passports','courtCases']; }
+    function validComplaint(d) {
+      return d.resolution == '' && ((d.category == 'Подано' && d.parent == '') ||
+        (d.category == 'Апелляция' && nonempty(d.parent,128) &&
+        get(/databases/$(database)/documents/courtCases/$(d.parent)).data.owner == request.auth.uid &&
+        get(/databases/$(database)/documents/courtCases/$(d.parent)).data.category in ['Решение','Отклонено']));
+    }
+    function validRecord(d) {
+      return d.keys().hasOnly(['title','body','category','x','z','amount','unit','date','color','owner','createdAt','updatedAt','auditId','resolution','parent']) &&
+        nonempty(d.title,160) && str(d.body,12000) && str(d.category,80) &&
+        d.x is int && d.x >= -30000000 && d.x <= 30000000 &&
+        d.z is int && d.z >= -30000000 && d.z <= 30000000 &&
+        d.amount is int && d.amount >= 0 && d.amount <= 1000000000 &&
+        str(d.unit,64) && str(d.date,64) && d.color is string && d.color.matches('^#[0-9a-fA-F]{6}$') &&
+        nonempty(d.owner,128) && d.createdAt is timestamp && d.updatedAt == request.time && str(d.auditId,64) && str(d.resolution,6000) && str(d.parent,128);
+    }
+    match /{c}/{id} {
+      allow get: if publicRecord(c) || (privateRecord(c) && member() && (moderator() || resource.data.owner == request.auth.uid));
+      allow list: if limited() && (publicRecord(c) || (privateRecord(c) && member() && (moderator() || resource.data.owner == request.auth.uid)));
+      allow create: if validRecord(request.resource.data) && request.resource.data.createdAt == request.time &&
+        ((president() && officialRecord(c) && audit(c,id,request.resource.data.auditId) &&
+        (c == 'passports' || request.resource.data.owner == request.auth.uid)) ||
+        (member() && memberRecord(c) && request.resource.data.owner == request.auth.uid && request.resource.data.auditId == '' &&
+        (c != 'proposals' || profile().role != 'independent') && (c != 'courtCases' || validComplaint(request.resource.data))));
+      allow update: if validRecord(request.resource.data) &&
+        request.resource.data.owner == resource.data.owner && request.resource.data.createdAt == resource.data.createdAt &&
+        ((president() && officialRecord(c) && c != 'laws' && audit(c,id,request.resource.data.auditId)) ||
+        (moderator() && c == 'courtCases' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['category','resolution','updatedAt','auditId']) && request.resource.data.category in ['Рассмотрение','Решение','Отклонено'] && audit(c,id,request.resource.data.auditId)) ||
+        (member() && c in ['wiki','shops','listings'] &&
+        (c == 'wiki' || resource.data.owner == request.auth.uid) && request.resource.data.auditId == resource.data.auditId));
+    }
+    match /tradeRequests/{id} {
+      function tradeParty(d) { return member() && (d.buyer == request.auth.uid || d.seller == request.auth.uid); }
+      function validTrade(d) {
+        return d.keys().hasOnly(['listing','buyer','seller','title','amount','unit','note','status','createdAt','updatedAt']) &&
+          nonempty(d.listing,128) && nonempty(d.buyer,128) && nonempty(d.seller,128) && d.buyer != d.seller &&
+          nonempty(d.title,160) && d.amount is int && d.amount >= 0 && d.amount <= 1000000000 &&
+          str(d.unit,64) && str(d.note,500) && d.status in ['pending','accepted','declined','cancelled','completed'] &&
+          d.createdAt is timestamp && d.updatedAt == request.time;
+      }
+      function listing(d) { return get(/databases/$(database)/documents/listings/$(d.listing)).data; }
+      allow get: if tradeParty(resource.data) || moderator();
+      allow list: if limited() && (tradeParty(resource.data) || moderator());
+      allow create: if member() && validTrade(request.resource.data) &&
+        request.resource.data.buyer == request.auth.uid && request.resource.data.createdAt == request.time &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.seller == listing(request.resource.data).owner &&
+        request.resource.data.title == listing(request.resource.data).title &&
+        request.resource.data.amount == listing(request.resource.data).amount &&
+        request.resource.data.unit == listing(request.resource.data).unit;
+      allow update: if tradeParty(resource.data) && validTrade(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']) &&
+        ((resource.data.status == 'pending' &&
+          ((request.auth.uid == resource.data.seller && request.resource.data.status in ['accepted','declined']) ||
+           (request.auth.uid == resource.data.buyer && request.resource.data.status == 'cancelled'))) ||
+         (resource.data.status == 'accepted' && request.auth.uid == resource.data.buyer &&
+          request.resource.data.status == 'completed'));
+    }
+    match /mapSettings/{id} {
+      function validMap(d) {
+        return d.keys().hasOnly(['image','updatedAt','auditId']) &&
+          str(d.image,300000) && (d.image == '' || d.image.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')) &&
+          d.updatedAt == request.time && nonempty(d.auditId,64);
+      }
+      allow get: if id == 'background';
+      allow create,update: if id == 'background' && president() && validMap(request.resource.data) &&
+        audit('mapSettings',id,request.resource.data.auditId);
+    }
+    match /meetings/{meeting}/votes/{faction} {
+      allow get: if true;
+      allow list: if limited();
+      allow create: if member() && profile().role == 'factionLeader' && profile().faction == faction &&
+        exists(/databases/$(database)/documents/factions/$(faction)) &&
+        get(/databases/$(database)/documents/meetings/$(meeting)).data.category == 'Открыто' &&
+        request.resource.data.keys().hasOnly(['choice','actor','at']) &&
+        request.resource.data.choice in ['yes','no','abstain'] && request.resource.data.actor == request.auth.uid &&
+        request.resource.data.at == request.time;
+    }
+    function channelAccess(channel) { return member() && (channel == 'global' || profile().faction == channel || moderator()); }
+    match /chats/{channel}/messages/{mid} {
+      function validMessage(d) { return d.keys().hasOnly(['text','owner','at','hidden','auditId']) &&
+        nonempty(d.text,1000) && nonempty(d.owner,128) && d.at is timestamp && d.hidden is bool && str(d.auditId,64); }
+      allow get: if channelAccess(channel);
+      allow list: if channelAccess(channel) && limited();
+      allow create: if channelAccess(channel) && validMessage(request.resource.data) &&
+        request.resource.data.owner == request.auth.uid && request.resource.data.at == request.time && request.resource.data.hidden == false && request.resource.data.auditId == '';
+      allow update: if moderator() && validMessage(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden','text','auditId']) && request.resource.data.hidden == true && request.resource.data.text == '[Скрыто модератором]' && audit('chats',channel+'/messages/'+mid,request.resource.data.auditId);
+    }
+    match /users/{uid}/blocks/{other} {
+      allow get: if self(uid);
+      allow list: if self(uid) && limited();
+      allow create: if self(uid) && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+      allow delete: if self(uid);
+    }
+    match /reports/{id} {
+      allow get: if moderator() || (member() && resource.data.actor == request.auth.uid);
+      allow list: if limited() && (moderator() || (member() && resource.data.actor == request.auth.uid));
+      allow create: if member() && request.resource.data.keys().hasOnly(['actor','channel','message','reason','at']) &&
+        request.resource.data.actor == request.auth.uid && nonempty(request.resource.data.channel,100) &&
+        channelAccess(request.resource.data.channel) && nonempty(request.resource.data.message,128) &&
+        exists(/databases/$(database)/documents/chats/$(request.resource.data.channel)/messages/$(request.resource.data.message)) &&
+        nonempty(request.resource.data.reason,500) && request.resource.data.at == request.time;
+    }
+    match /auditLogs/{id} {
+      allow get: if president();
+      allow list: if president() && limited();
+      allow create: if moderator() && request.resource.data.keys().hasOnly(['actor','target','at']) &&
+        request.resource.data.actor == request.auth.uid && nonempty(request.resource.data.target,300) &&
+        request.resource.data.at == request.time;
+    }
+  }
+}
