@@ -32,8 +32,6 @@ import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  GoogleAuthProvider,
-  signInWithPopup,
   signOut,
   type User,
 } from "firebase/auth";
@@ -671,21 +669,6 @@ function Login({ user, onClose }: { user: User | null; onClose: () => void }) {
         </form>
         {!user && (
           <>
-            <button
-              className="secondary full"
-              disabled={!configured}
-              onClick={async () => {
-                try {
-                  await authReady;
-                  await signInWithPopup(auth!, new GoogleAuthProvider());
-                  onClose();
-                } catch (e) {
-                  setErr(errorText(e));
-                }
-              }}
-            >
-              Войти через Google
-            </button>
             <button
               className="text-button"
               onClick={() => setRegister(!register)}
